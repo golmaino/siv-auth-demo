@@ -1,0 +1,119 @@
+<!doctype html>
+<html lang="de">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>SIV Auth Demo</title>
+    <style>
+        body { font-family: system-ui, Arial; max-width: 760px; margin: 40px auto; padding: 0 16px; }
+        input, select, button { padding: 10px; margin: 6px 0; width: 100%; box-sizing: border-box; }
+        .row { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+        pre { background: #f6f6f6; padding: 12px; overflow: auto; }
+        .ok { color: #0a7; font-weight: 600; }
+        .err { color: #c22; font-weight: 600; }
+        .card { border: 1px solid #ddd; border-radius: 10px; padding: 16px; margin: 16px 0; }
+    </style>
+</head>
+<body>
+<h1>SIV Authenticator</h1>
+
+<div class="card">
+    <h2>1) Register</h2>
+    <div class="row">
+        <div>
+            <label>Email</label>
+            <input id="regEmail" placeholder="user@fh.at" value="demo@fh.at" />
+        </div>
+        <div>
+            <label>Algorithm</label>
+            <select id="regAlgo">
+                <option value="BCRYPT">BCRYPT</option>
+                <option value="ARGON2">ARGON2</option>
+                <option value="PBKDF2">PBKDF2</option>
+            </select>
+        </div>
+    </div>
+    <label>Password</label>
+    <input id="regPw" type="password" value="secret123" />
+    <button onclick="register()">Register</button>
+    <div id="regMsg"></div>
+</div>
+
+<div class="card">
+    <h2>2) Login (JWT holen)</h2>
+    <label>Email</label>
+    <input id="logEmail" placeholder="demo@fh.at" value="demo@fh.at" />
+    <label>Password</label>
+    <input id="logPw" type="password" value="secret123" />
+    <button onclick="login()">Login</button>
+    <div id="logMsg"></div>
+
+    <h3>Token</h3>
+    <input id="token" placeholder="JWT..." />
+</div>
+
+<div class="card">
+    <h2>3) Secure Endpoint testen</h2>
+    <button onclick="callSecure()">GET /api/test/secure</button>
+    <div id="secMsg"></div>
+    <pre id="secOut"></pre>
+</div>
+
+<script>
+    const baseUrl = ""; // gleiche Origin (Spring Boot)
+
+    function setMsg(id, text, ok) {
+        const el = document.getElementById(id);
+        el.innerHTML = `<p class="${ok ? "ok" : "err"}">${text}</p>`;
+    }
+
+    async function register() {
+        const email = document.getElementById("regEmail").value;
+        const password = document.getElementById("regPw").value;
+        const algorithm = document.getElementById("regAlgo").value;
+
+        const res = await fetch(`${baseUrl}/api/auth/register`, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ email, password, algorithm })
+        });
+
+        if (res.status === 204) setMsg("regMsg", "Register OK (204)", true);
+        else setMsg("regMsg", `Register failed (${res.status})`, false);
+    }
+
+    async function login() {
+        const email = document.getElementById("logEmail").value;
+        const password = document.getElementById("logPw").value;
+
+        const res = await fetch(`${baseUrl}/api/auth/login`, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ email, password })
+        });
+
+        if (!res.ok) {
+            setMsg("logMsg", `Login failed (${res.status})`, false);
+            return;
+        }
+
+        const data = await res.json();
+        document.getElementById("token").value = data.token || "";
+        setMsg("logMsg", "Login OK – Token gespeichert", true);
+    }
+
+    async function callSecure() {
+        const token = document.getElementById("token").value;
+
+        const res = await fetch(`${baseUrl}/api/test/secure`, {
+            headers: { "Authorization": `Bearer ${token}` }
+        });
+
+        document.getElementById("secOut").textContent = await res.text();
+        if (res.ok) setMsg("secMsg", `Secure OK (${res.status})`, true);
+        else setMsg("secMsg", `Secure FAIL (${res.status})`, false);
+    }
+</script>
+
+</body>
+</html>
